@@ -3,6 +3,7 @@
 零依赖 JSON-RPC（newline-delimited），实现 initialize / tools/list / tools/call echo。
 echo 工具原样返回输入文本（供 unicode 回环保真测试）。
 """
+import contextlib
 import json
 import sys
 
@@ -40,7 +41,5 @@ for line in sys.stdin:
     line = line.strip()
     if not line:
         continue
-    try:
+    with contextlib.suppress(json.JSONDecodeError):
         handle(json.loads(line))
-    except json.JSONDecodeError:
-        pass
