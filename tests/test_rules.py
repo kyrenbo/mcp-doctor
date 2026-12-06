@@ -1,0 +1,128 @@
+"""规则引擎单元测试（用构造的 SessionLog，零子进程）"""
+from mcp_doctor.rules import (
+    FAIL,
+    PASS,
+    WARN,
+    check_encoding_crash,
+    check_eof_cascade,
+    check_startup_timeout,
+    check_stderr_pollution,
+    check_tools_schema,
+    check_unicode_echo,
+)
+from mcp_doctor.session import SessionLog
+
+
+def _healthy_log() -> SessionLog:
+    log = SessionLog()
+    log.initialized = True
+    log.tools = ['echo']
+    log.clean_exit = True
+    log.exit_code = 0
+    log.unicode_echo_response = '{"content": "中文🇨🇳测试"}'
+    return log
+
+
+class TestStartupTimeout:
+    def test_fail_when_not_initialized(self):
+        log = SessionLog()
+        r = check_startup_timeout(log)
+        assert r.status == FAIL
+
+    def test_pass_when_initialized(self):
+        r = check_startup_timeout(_healthy_log())
+        assert r.status == PASS
+
+    def test_spawn_failure(self):
+        log = SessionLog()
+        log.crash_output = 'spawn 失败: WinError 193'
+        r = check_startup_timeout(log)
+        assert r.status == FAIL and 'spawn' in r.detail
+
+
+class TestEofCascade:
+    def test_fail_on_hang(self):
+        log = _healthy_log()
+        log.clean_exit = False
+        log.exit_code = None
+        r = check_eof_cascade(log)
+        assert r.status == FAIL and '死锁' in r.detail
+
+    def test_pass_on_clean_exit(self):
+        r = check_eof_cascade(_healthy_log())
+        assert r.status == PASS
+
+
+class TestStderrPollution:
+    def test_fail_on_polluted_stdout(self):
+        log = _healthy_log()
+        log.non_json_stdout = ['[INFO] server started', 'DEBUG: x']
+        r = check_stderr_pollution(log)
+        assert r.status == FAIL and '非 JSON' in r.detail
+
+    def test_pass_on_clean_stdout(self):
+        r = check_stderr_pollution(_healthy_log())
+        assert r.status == PASS
+
+
+class TestEncodingCrash:
+    def test_fail_on_crash(self):
+        log = _healthy_log()
+        log.crash_output = "UnicodeEncodeError: 'gbk' codec"
+        r = check_encoding_crash(log)
+        assert r.status == FAIL
+
+    def test_pass_without_crash(self):
+        r = check_encoding_crash(_healthy_log())
+        assert r.status == PASS
+
+
+class TestUnicodeEcho:
+    def test_warn_when_no_response(self):
+        log = _healthy_log()
+        log.unicode_echo_response = ''
+        r = check_unicode_echo(log)
+        assert r.status == WARN
+
+    def test_fail_when_mojibake(self):
+        log = _healthy_log()
+        log.unicode_echo_response = '{"content": "ä¸­æ–‡"}'   # mojibake
+        r = check_unicode_echo(log)
+        assert r.status == FAIL
+
+    def test_pass_when_intact(self):
+        r = check_unicode_echo(_healthy_log())
+        assert r.status == PASS
+
+
+class TestToolsSchema:
+    def test_warn_when_no_tools(self):
+        log = _healthy_log()
+        log.tools = []
+        r = check_tools_schema(log)
+        assert r.status == WARN
+
+    def test_pass_when_named(self):
+        r = check_tools_schema(_healthy_log())
+        assert r.status == PASS
+
+
+class TestRunAll:
+    def test_single_rule_exception_does_not_block_others(self):
+        """单条规则自身异常不阻塞其他规则（monkeypatch ALL_CHECKS 元素）"""
+        from mcp_doctor import rules
+
+        def boom(log):
+            raise RuntimeError('规则内部炸了')
+
+        original = list(rules.ALL_CHECKS)
+        rules.ALL_CHECKS[0] = boom
+        try:
+            log = _healthy_log()
+            results = rules.run_all_checks(log)
+            assert any(r.rule == 'boom' and r.status == FAIL
+                       for r in results)   # 异常规则被捕获为 FAIL 结果
+            # 其他规则照常执行
+            assert any(r.rule == 'eof-cascade' for r in results)
+        finally:
+            rules.ALL_CHECKS[0] = original[0]
