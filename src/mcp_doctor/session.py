@@ -150,12 +150,12 @@ class SessionDriver:
             await asyncio.wait_for(proc.wait(), timeout=EOF_GRACE)
             self.log.clean_exit = True
             self.log.exit_code = proc.returncode
-        except TimeoutError:
+        except asyncio.TimeoutError:   # 3.10 上与内建 TimeoutError 是两个类，必须捕 asyncio 的
             self.log.clean_exit = False
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
             # kill 后必须回收子进程，否则 stdout 管道不关闭、pump 永远挂起
-            with contextlib.suppress(TimeoutError):
+            with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(proc.wait(), timeout=5)
 
         for task in (stdout_task, stderr_task):
