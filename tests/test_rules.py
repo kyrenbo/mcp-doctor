@@ -2,7 +2,9 @@
 from mcp_doctor.rules import (
     FAIL,
     PASS,
+    SKIP,
     WARN,
+    check_duplicate_tool_names,
     check_encoding_crash,
     check_eof_cascade,
     check_startup_timeout,
@@ -105,6 +107,60 @@ class TestToolsSchema:
     def test_pass_when_named(self):
         r = check_tools_schema(_healthy_log())
         assert r.status == PASS
+
+
+class TestDuplicateTools:
+    def test_skip_when_no_tools(self):
+        log = _healthy_log()
+        log.tools = []
+        r = check_duplicate_tool_names(log)
+        assert r.status == SKIP
+
+    def test_fail_on_duplicate_names(self):
+        log = _healthy_log()
+        log.tools = ['echo', 'search', 'echo', 'echo', 'search']
+        r = check_duplicate_tool_names(log)
+        assert r.status == FAIL
+        assert 'echo' in r.detail and 'search' in r.detail
+        assert r.detail.count('重复') == 1   # 去重报告：同名只报一次
+
+    def test_pass_when_unique(self):
+        log = _healthy_log()
+        log.tools = ['echo', 'search', 'copy']
+        r = check_duplicate_tool_names(log)
+        assert r.status == PASS
+
+
+class TestRuleSelector:
+    def test_subset_only_runs_selected(self):
+        from mcp_doctor.rules import run_selected_checks
+
+        log = _healthy_log()
+        results = run_selected_checks(log, ['eof-cascade'])
+        assert [r.rule for r in results] == ['eof-cascade']
+
+    def test_results_follow_registration_order(self):
+        """传入乱序名字，结果仍按 ALL_CHECKS 注册顺序"""
+        from mcp_doctor.rules import run_selected_checks
+
+        log = _healthy_log()
+        results = run_selected_checks(log, ['tools-schema', 'startup-timeout'])
+        assert [r.rule for r in results] == ['startup-timeout', 'tools-schema']
+
+    def test_unknown_name_yields_nothing(self):
+        from mcp_doctor.rules import run_selected_checks
+
+        results = run_selected_checks(_healthy_log(), ['no-such-rule'])
+        assert results == []
+
+    def test_available_rules_covers_all(self):
+        from mcp_doctor.rules import ALL_CHECKS, available_rules, rule_name
+
+        names = available_rules()
+        assert len(names) == len(ALL_CHECKS) == len(set(names))   # 全覆盖且无重名
+        assert 'duplicate-tool-names' in names
+        assert names[0] == 'startup-timeout'   # 注册顺序
+        assert rule_name(ALL_CHECKS[-1]) == names[-1]
 
 
 class TestRunAll:

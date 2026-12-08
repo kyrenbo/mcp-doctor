@@ -25,7 +25,7 @@ Engineering health diagnostics for MCP servers: protocol compliance, EOF cascade
 - Windows 上好好的，Linux CI 上乱码（或反过来）——**GBK/UTF-8 编码崩溃**
 - 工具调用莫名失败——**stderr 调试输出泄漏污染了 stdout 数据通道**
 
-`mcp-doctor` 把这些问题变成**一条命令的自动化诊断**：spawn 你的 server、走真实 MCP 协议全链路、按 6 条规则逐项体检、输出彩色报告与修复建议。
+`mcp-doctor` 把这些问题变成**一条命令的自动化诊断**：spawn 你的 server、走真实 MCP 协议全链路、按 7 条规则逐项体检、输出彩色报告与修复建议。
 
 ## 🚀 快速开始
 
@@ -61,6 +61,15 @@ mcp-doctor -- python -m your_mcp_server
 | `encoding-crash` | 中文/emoji 参数导致进程崩溃（GBK） | 真实踩坑：Windows GBK |
 | `unicode-echo` | unicode 回环丢失/乱码 | 真实踩坑 |
 | `tools-schema` | 工具缺 name/description | 协议规范 |
+| `duplicate-tool-names` | tools/list 返回同名工具（客户端按 name 路由，重复即互相覆盖） | 协议规范 |
+
+**只跑选中的规则**（CI 分场景提速 / 复现单一问题）：
+
+```bash
+mcp-doctor --rules startup-timeout,eof-cascade -- python -m your_mcp_server
+```
+
+未知名直接报错退出（rc=2），防止拼写错误静默变成"全绿"。
 
 ## 🤖 CI 集成（把 mcp-doctor 塞进你的 GitHub Actions）
 
@@ -84,7 +93,7 @@ mcp-doctor -- python -m your_mcp_server
 AI 客户端 stdin ──→ mcp-doctor ──→ 你的 server stdin
 AI 客户端 stdout ←── mcp-doctor ←── 你的 server stdout
                         │
-              解析 JSON-RPC 帧 + 6 条规则逐项体检
+              解析 JSON-RPC 帧 + 7 条规则逐项体检
               报告输出 → 独立通道（绝不污染数据面）
 ```
 
