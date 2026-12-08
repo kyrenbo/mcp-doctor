@@ -62,6 +62,22 @@ mcp-doctor -- python -m your_mcp_server
 | `unicode-echo` | unicode 回环丢失/乱码 | 真实踩坑 |
 | `tools-schema` | 工具缺 name/description | 协议规范 |
 
+## 🤖 CI 集成（把 mcp-doctor 塞进你的 GitHub Actions）
+
+诊断发现问题时退出码非 0（`--format json` 时同样成立），可直接当 CI 门禁：
+
+```yaml
+- name: mcp-doctor 体检
+  run: |
+    pip install mcp-doctor
+    mcp-doctor --format json -- python -m your_mcp_server
+```
+
+- 退出码契约：`0` 全部通过 / `1` 存在 FAIL
+- `--format json`：stdout 输出结构化报告（`{"ok": true/false, "results": [...], ...}`），
+  agent 与 CI 脚本可编程解析；人读视图不受影响
+- 退出码与格式解耦：`--quiet --format json` 组合适合纯机器流水线
+
 ## ⚙️ 工作原理
 
 ```
