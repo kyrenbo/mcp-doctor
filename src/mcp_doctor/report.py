@@ -11,9 +11,13 @@ from .rules import run_all_checks
 from .session import SessionLog
 
 
-def build_report(log: SessionLog, server_cmd: list) -> dict:
-    """SessionLog → 结构化诊断报告（dict，JSON 可序列化）"""
-    results = run_all_checks(log)
+def build_report(log: SessionLog, server_cmd: list,
+                 results_override: list | None = None) -> dict:
+    """SessionLog → 结构化诊断报告（dict，JSON 可序列化）。
+
+    results_override：测试注入用（默认走 run_all_checks 真实规则）。
+    """
+    results = results_override if results_override is not None else run_all_checks(log)
     items = [
         {
             'rule': r.rule,
@@ -37,6 +41,9 @@ def build_report(log: SessionLog, server_cmd: list) -> dict:
     }
 
 
-def report_json(log: SessionLog, server_cmd: list, indent: int | None = 2) -> str:
+def report_json(log: SessionLog, server_cmd: list,
+                results_override: list | None = None,
+                indent: int | None = 2) -> str:
     """结构化报告 → JSON 字符串"""
-    return json.dumps(build_report(log, server_cmd), ensure_ascii=False, indent=indent)
+    return json.dumps(build_report(log, server_cmd, results_override=results_override),
+                      ensure_ascii=False, indent=indent)
