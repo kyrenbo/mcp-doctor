@@ -4,7 +4,7 @@ from mcp_doctor.rules import (
     PASS,
     SKIP,
     WARN,
-    check_duplicate_tools,
+    check_duplicate_tool_names,
     check_encoding_crash,
     check_eof_cascade,
     check_startup_timeout,
@@ -113,13 +113,13 @@ class TestDuplicateTools:
     def test_skip_when_no_tools(self):
         log = _healthy_log()
         log.tools = []
-        r = check_duplicate_tools(log)
+        r = check_duplicate_tool_names(log)
         assert r.status == SKIP
 
     def test_fail_on_duplicate_names(self):
         log = _healthy_log()
         log.tools = ['echo', 'search', 'echo', 'echo', 'search']
-        r = check_duplicate_tools(log)
+        r = check_duplicate_tool_names(log)
         assert r.status == FAIL
         assert 'echo' in r.detail and 'search' in r.detail
         assert r.detail.count('重复') == 1   # 去重报告：同名只报一次
@@ -127,7 +127,7 @@ class TestDuplicateTools:
     def test_pass_when_unique(self):
         log = _healthy_log()
         log.tools = ['echo', 'search', 'copy']
-        r = check_duplicate_tools(log)
+        r = check_duplicate_tool_names(log)
         assert r.status == PASS
 
 

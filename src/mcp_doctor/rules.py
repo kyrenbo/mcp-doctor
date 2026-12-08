@@ -94,7 +94,7 @@ def check_tools_schema(log: SessionLog) -> CheckResult:
                        detail=f'{len(log.tools)} 个工具均有名称')
 
 
-def check_duplicate_tools(log: SessionLog) -> CheckResult:
+def check_duplicate_tool_names(log: SessionLog) -> CheckResult:
     """规则 7：tools/list 是否返回同名工具（客户端按 name 路由，重复即互相覆盖）"""
     if not log.tools:
         return CheckResult('duplicate-tool-names', SKIP, detail='server 无可用工具，跳过')
@@ -121,7 +121,7 @@ ALL_CHECKS = [
     check_encoding_crash,
     check_unicode_echo,
     check_tools_schema,
-    check_duplicate_tools,
+    check_duplicate_tool_names,
 ]
 
 
@@ -138,7 +138,7 @@ def run_all_checks(log: SessionLog) -> list[CheckResult]:
 
 
 def rule_name(checker) -> str:
-    """checker 函数名 → 对外规则名：check_duplicate_tools → duplicate-tool-names"""
+    """checker 函数名 → 对外规则名：check_duplicate_tool_names → duplicate-tool-names"""
     return checker.__name__[len('check_'):].replace('_', '-')
 
 
