@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import sys
 
+from .report import report_json
 from .rules import run_all_checks
 from .session import SessionDriver
 
@@ -27,6 +28,8 @@ def main() -> int:
                         help='每步协议交互的超时秒数（默认 10）')
     parser.add_argument('--quiet', action='store_true',
                         help='只输出报告不输出过程')
+    parser.add_argument('--format', choices=['text', 'json'], default='text',
+                        help='报告格式：text（人读，默认）/ json（机器可读，CI/agent 解析）')
     parser.add_argument('server_cmd', nargs='+',
                         help='目标 MCP server 启动命令（-- 之后的部分）')
     args = parser.parse_args()
@@ -43,6 +46,10 @@ def main() -> int:
         loop.close()
 
     results = run_all_checks(log)
+
+    if args.format == 'json':
+        print(report_json(log, server_cmd))
+        return 1 if any(r.status == 'FAIL' for r in results) else 0
 
     if not args.quiet:
         print('\n===== mcp-doctor 诊断报告 =====')
