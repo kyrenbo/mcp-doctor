@@ -7,6 +7,7 @@
 4. encoding-crash     中文/emoji 参数导致 server 崩溃（Windows GBK 典型）
 5. unicode-echo       unicode 回环保真（不丢字符不乱码）
 6. tools-schema       tools/list 返回的每个工具有 name+description
+7. duplicate-tool-names  tools/list 返回同名工具（MCP name 应唯一，重复导致客户端路由覆盖）
 """
 
 from __future__ import annotations
@@ -93,6 +94,26 @@ def check_tools_schema(log: SessionLog) -> CheckResult:
                        detail=f'{len(log.tools)} 个工具均有名称')
 
 
+def check_duplicate_tools(log: SessionLog) -> CheckResult:
+    """规则 7：tools/list 是否返回同名工具（客户端按 name 路由，重复即互相覆盖）"""
+    if not log.tools:
+        return CheckResult('duplicate-tool-names', SKIP, detail='server 无可用工具，跳过')
+    seen: set[str] = set()
+    dups: list[str] = []
+    for name in log.tools:
+        if name in seen and name not in dups:
+            dups.append(name)
+        seen.add(name)
+    if dups:
+        return CheckResult(
+            'duplicate-tool-names', FAIL,
+            detail=f'{len(dups)} 个工具名重复: {", ".join(dups)}——'
+                   'MCP 工具名应唯一，客户端按 name 路由会互相覆盖',
+            evidence=', '.join(dups))
+    return CheckResult('duplicate-tool-names', PASS,
+                       detail=f'{len(log.tools)} 个工具名全部唯一')
+
+
 ALL_CHECKS = [
     check_startup_timeout,
     check_eof_cascade,
@@ -100,6 +121,7 @@ ALL_CHECKS = [
     check_encoding_crash,
     check_unicode_echo,
     check_tools_schema,
+    check_duplicate_tools,
 ]
 
 
