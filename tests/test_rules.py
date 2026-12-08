@@ -131,6 +131,38 @@ class TestDuplicateTools:
         assert r.status == PASS
 
 
+class TestRuleSelector:
+    def test_subset_only_runs_selected(self):
+        from mcp_doctor.rules import run_selected_checks
+
+        log = _healthy_log()
+        results = run_selected_checks(log, ['eof-cascade'])
+        assert [r.rule for r in results] == ['eof-cascade']
+
+    def test_results_follow_registration_order(self):
+        """传入乱序名字，结果仍按 ALL_CHECKS 注册顺序"""
+        from mcp_doctor.rules import run_selected_checks
+
+        log = _healthy_log()
+        results = run_selected_checks(log, ['tools-schema', 'startup-timeout'])
+        assert [r.rule for r in results] == ['startup-timeout', 'tools-schema']
+
+    def test_unknown_name_yields_nothing(self):
+        from mcp_doctor.rules import run_selected_checks
+
+        results = run_selected_checks(_healthy_log(), ['no-such-rule'])
+        assert results == []
+
+    def test_available_rules_covers_all(self):
+        from mcp_doctor.rules import ALL_CHECKS, available_rules, rule_name
+
+        names = available_rules()
+        assert len(names) == len(ALL_CHECKS) == len(set(names))   # 全覆盖且无重名
+        assert 'duplicate-tool-names' in names
+        assert names[0] == 'startup-timeout'   # 注册顺序
+        assert rule_name(ALL_CHECKS[-1]) == names[-1]
+
+
 class TestRunAll:
     def test_single_rule_exception_does_not_block_others(self):
         """单条规则自身异常不阻塞其他规则（monkeypatch ALL_CHECKS 元素）"""
