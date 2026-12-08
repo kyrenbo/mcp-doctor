@@ -135,3 +135,28 @@ def run_all_checks(log: SessionLog) -> list[CheckResult]:
             results.append(CheckResult(checker.__name__, FAIL,
                                        detail=f'规则自身异常: {e}'))
     return results
+
+
+def rule_name(checker) -> str:
+    """checker 函数名 → 对外规则名：check_duplicate_tools → duplicate-tool-names"""
+    return checker.__name__[len('check_'):].replace('_', '-')
+
+
+def available_rules() -> list[str]:
+    """全部已注册规则名（--rules 的合法值，按执行顺序）"""
+    return [rule_name(c) for c in ALL_CHECKS]
+
+
+def run_selected_checks(log: SessionLog, names: list[str]) -> list[CheckResult]:
+    """只跑选中的规则（CLI --rules a,b）——结果按注册顺序，不按传入顺序"""
+    selected = {n.strip() for n in names if n.strip()}
+    results = []
+    for checker in ALL_CHECKS:
+        if rule_name(checker) not in selected:
+            continue
+        try:
+            results.append(checker(log))
+        except Exception as e:   # 与全量跑一致的容错口径
+            results.append(CheckResult(checker.__name__, FAIL,
+                                       detail=f'规则自身异常: {e}'))
+    return results

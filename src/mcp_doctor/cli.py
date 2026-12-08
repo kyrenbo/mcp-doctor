@@ -8,7 +8,7 @@ import contextlib
 import sys
 
 from .report import report_json
-from .rules import run_all_checks
+from .rules import available_rules, run_all_checks, run_selected_checks
 from .session import SessionDriver
 
 
@@ -30,6 +30,9 @@ def main() -> int:
                         help='只输出报告不输出过程')
     parser.add_argument('--format', choices=['text', 'json'], default='text',
                         help='报告格式：text（人读，默认）/ json（机器可读，CI/agent 解析）')
+    parser.add_argument('--rules', default='',
+                        help='只跑选中的规则，逗号分隔（如 startup-timeout,eof-cascade）；'
+                             f'默认全部。可选：{",".join(available_rules())}')
     parser.add_argument('server_cmd', nargs='+',
                         help='目标 MCP server 启动命令（-- 之后的部分）')
     args = parser.parse_args()
@@ -38,6 +41,12 @@ def main() -> int:
     with contextlib.suppress(Exception):
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
+    selected = [n.strip() for n in args.rules.split(',') if n.strip()]
+    unknown = [n for n in selected if n not in available_rules()]
+    if unknown:
+        print(f'未知规则: {", ".join(unknown)}；可选: {", ".join(available_rules())}')
+        return 2
+
     driver = SessionDriver(server_cmd, timeout=args.timeout)
     loop = asyncio.new_event_loop()
     try:
@@ -45,7 +54,7 @@ def main() -> int:
     finally:
         loop.close()
 
-    results = run_all_checks(log)
+    results = run_selected_checks(log, selected) if selected else run_all_checks(log)
 
     if args.format == 'json':
         print(report_json(log, server_cmd))
